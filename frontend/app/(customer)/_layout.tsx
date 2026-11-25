@@ -68,14 +68,14 @@ export default function CustomerLayout() {
         name="book"
         options={{
           title: 'Book Service',
-          href: null,
+          tabBarItemStyle: { display: 'none' },
         }}
       />
       <Tabs.Screen
         name="rate"
         options={{
           title: 'Rate Pro',
-          href: null,
+          tabBarItemStyle: { display: 'none' },
         }}
       />
     </Tabs>

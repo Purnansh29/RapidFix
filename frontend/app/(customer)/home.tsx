@@ -6,11 +6,14 @@ import { useAuthStore } from '../../store/authStore';
 import { COLORS, SIZES, SHADOWS } from '../../constants/theme';
 import { Ionicons } from '@expo/vector-icons';
 import EditProfileModal from '../../components/EditProfileModal';
+import BookServiceModal from '../../components/BookServiceModal';
 
 export default function CustomerHome() {
   const { user, logout } = useAuthStore();
   const router = useRouter();
   const [showEditProfile, setShowEditProfile] = useState(false);
+  const [bookModalVisible, setBookModalVisible] = useState(false);
+  const [selectedCategoryToBook, setSelectedCategoryToBook] = useState('Mechanic');
 
   const handleLogoutConfirm = () => {
     Alert.alert(
@@ -122,10 +125,8 @@ export default function CustomerHome() {
                 if (service.showAll) {
                   router.push('/(customer)/map');
                 } else {
-                  router.push({
-                    pathname: '/(customer)/book',
-                    params: { category: service.name }
-                  });
+                  setSelectedCategoryToBook(service.name);
+                  setBookModalVisible(true);
                 }
               }}
             >
@@ -173,6 +174,13 @@ export default function CustomerHome() {
       <EditProfileModal
         visible={showEditProfile}
         onClose={() => setShowEditProfile(false)}
+      />
+
+      {/* Instant 1-Tap Service Request Modal */}
+      <BookServiceModal
+        visible={bookModalVisible}
+        onClose={() => setBookModalVisible(false)}
+        category={selectedCategoryToBook}
       />
     </SafeAreaView>
   );
