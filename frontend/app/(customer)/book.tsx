@@ -24,11 +24,14 @@ export default function BookService() {
 
   const [selectedCat, setSelectedCat] = useState<string>(category || 'Mechanic');
   const [description, setDescription] = useState('');
-  const [address, setAddress] = useState('');
+  const [address, setAddress] = useState('Current GPS Location, Ahmedabad');
   const [budget, setBudget] = useState('');
   const [isEmergency, setIsEmergency] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [coords, setCoords] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [coords, setCoords] = useState<{ latitude: number; longitude: number }>({
+    latitude: 23.0225,
+    longitude: 72.5714,
+  });
 
   useEffect(() => {
     if (category) {
@@ -54,7 +57,9 @@ export default function BookService() {
           if (geocode && geocode.length > 0) {
             const place = geocode[0];
             const addressString = `${place.name || ''} ${place.street || ''}, ${place.city || ''}, ${place.region || ''}`;
-            setAddress(addressString.trim());
+            if (addressString.trim()) {
+              setAddress(addressString.trim());
+            }
           }
         }
       } catch (err) {
@@ -64,22 +69,16 @@ export default function BookService() {
   }, []);
 
   const handleBook = async () => {
-    if (!description.trim()) {
-      Alert.alert('Validation Error', 'Please describe the problem you need help with.');
-      return;
-    }
-    if (!address.trim()) {
-      Alert.alert('Validation Error', 'Please enter a valid address.');
-      return;
-    }
+    const finalDescription = description.trim() || `Need ${selectedCat} assistance at my location`;
+    const finalAddress = address.trim() || 'Current GPS Location';
 
     try {
       setLoading(true);
       const payload = {
         workerId: workerId || undefined,
         category: selectedCat,
-        description: description.trim(),
-        address: address.trim(),
+        description: finalDescription,
+        address: finalAddress,
         latitude: coords?.latitude || 23.0225,
         longitude: coords?.longitude || 72.5714,
         budget: budget ? parseFloat(budget) : undefined,
@@ -94,7 +93,13 @@ export default function BookService() {
       }
     } catch (error: any) {
       console.error('Booking Error:', error);
-      Alert.alert('Booking Failed', error.response?.data?.message || 'Something went wrong. Please try again.');
+      if (error.response?.status === 401) {
+        Alert.alert('Session Expired', 'Please log in to your account to confirm this booking request.', [
+          { text: 'Log In', onPress: () => router.replace('/(auth)/login') },
+        ]);
+      } else {
+        Alert.alert('Booking Failed', error.response?.data?.message || 'Something went wrong. Please try again.');
+      }
     } finally {
       setLoading(false);
     }
@@ -159,13 +164,37 @@ export default function BookService() {
           <Text style={styles.label}>Describe the issue / requirements *</Text>
           <TextInput
             style={[styles.input, styles.textArea]}
-            placeholder="E.g., Kitchen sink is clogged and leaking under the counter..."
+            placeholder={`E.g., Need immediate assistance with ${selectedCat.toLowerCase()} service...`}
             multiline
             numberOfLines={4}
             value={description}
             onChangeText={setDescription}
             placeholderTextColor={COLORS.textLight}
           />
+          {/* Quick Problem Tap Tags */}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+            {[
+              `Emergency ${selectedCat} needed`,
+              'Regular maintenance / Checkup',
+              'Part repair / Replacement',
+              'Urgent breakdown on road'
+            ].map((tag) => (
+              <TouchableOpacity
+                key={tag}
+                style={{
+                  backgroundColor: '#F1F5F9',
+                  paddingHorizontal: 10,
+                  paddingVertical: 5,
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: '#E2E8F0',
+                }}
+                onPress={() => setDescription(tag)}
+              >
+                <Text style={{ fontSize: 11, color: COLORS.text, fontWeight: '500' }}>+ {tag}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
         </View>
 
         <View style={styles.formGroup}>

@@ -118,10 +118,16 @@ export default function CustomerHome() {
               key={service.id} 
               style={styles.serviceCard}
               activeOpacity={0.7}
-              onPress={() => router.push({
-                pathname: '/(customer)/map',
-                params: service.showAll ? {} : { category: service.name }
-              })}
+              onPress={() => {
+                if (service.showAll) {
+                  router.push('/(customer)/map');
+                } else {
+                  router.push({
+                    pathname: '/(customer)/book',
+                    params: { category: service.name }
+                  });
+                }
+              }}
             >
               <View style={[styles.iconContainer, { backgroundColor: service.bg }]}>
                 <Ionicons name={service.icon as any} size={28} color={service.color} />
