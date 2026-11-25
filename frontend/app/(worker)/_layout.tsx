@@ -33,7 +33,7 @@ export default function WorkerLayout() {
         options={{
           title: 'Work Dashboard',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'grid' : 'grid-outline'} size={22} color={color} />
+            <Ionicons name={focused ? 'grid' : 'grid-outline'} size={22} color={color as string} />
           ),
         }}
       />
@@ -42,7 +42,7 @@ export default function WorkerLayout() {
         options={{
           title: 'Job Requests',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'notifications' : 'notifications-outline'} size={22} color={color} />
+            <Ionicons name={focused ? 'notifications' : 'notifications-outline'} size={22} color={color as string} />
           ),
         }}
       />
@@ -51,7 +51,7 @@ export default function WorkerLayout() {
         options={{
           title: 'Earnings',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'wallet' : 'wallet-outline'} size={22} color={color} />
+            <Ionicons name={focused ? 'wallet' : 'wallet-outline'} size={22} color={color as string} />
           ),
         }}
       />

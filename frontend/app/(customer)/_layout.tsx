@@ -33,7 +33,7 @@ export default function CustomerLayout() {
         options={{
           title: 'Home',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'home' : 'home-outline'} size={22} color={color} />
+            <Ionicons name={focused ? 'home' : 'home-outline'} size={22} color={color as string} />
           ),
         }}
       />
@@ -42,7 +42,7 @@ export default function CustomerLayout() {
         options={{
           title: 'Live Map',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'map' : 'map-outline'} size={22} color={color} />
+            <Ionicons name={focused ? 'map' : 'map-outline'} size={22} color={color as string} />
           ),
         }}
       />
@@ -51,7 +51,7 @@ export default function CustomerLayout() {
         options={{
           title: 'My Bookings',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'list' : 'list-outline'} size={22} color={color} />
+            <Ionicons name={focused ? 'list' : 'list-outline'} size={22} color={color as string} />
           ),
         }}
       />
@@ -60,7 +60,7 @@ export default function CustomerLayout() {
         options={{
           title: 'Profile',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'person' : 'person-outline'} size={22} color={color} />
+            <Ionicons name={focused ? 'person' : 'person-outline'} size={22} color={color as string} />
           ),
         }}
       />

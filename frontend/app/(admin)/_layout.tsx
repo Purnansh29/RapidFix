@@ -33,7 +33,7 @@ export default function AdminLayout() {
         options={{
           title: 'Overview',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'stats-chart' : 'stats-chart-outline'} size={21} color={color} />
+            <Ionicons name={focused ? 'stats-chart' : 'stats-chart-outline'} size={21} color={color as string} />
           ),
         }}
       />
@@ -42,7 +42,7 @@ export default function AdminLayout() {
         options={{
           title: 'Live Ops',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'map' : 'map-outline'} size={21} color={color} />
+            <Ionicons name={focused ? 'map' : 'map-outline'} size={21} color={color as string} />
           ),
         }}
       />
@@ -51,7 +51,7 @@ export default function AdminLayout() {
         options={{
           title: 'Pros KPI',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'ribbon' : 'ribbon-outline'} size={21} color={color} />
+            <Ionicons name={focused ? 'ribbon' : 'ribbon-outline'} size={21} color={color as string} />
           ),
         }}
       />
@@ -60,7 +60,7 @@ export default function AdminLayout() {
         options={{
           title: 'Finance',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'wallet' : 'wallet-outline'} size={21} color={color} />
+            <Ionicons name={focused ? 'wallet' : 'wallet-outline'} size={21} color={color as string} />
           ),
         }}
       />
@@ -69,7 +69,7 @@ export default function AdminLayout() {
         options={{
           title: 'Directory',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'people' : 'people-outline'} size={21} color={color} />
+            <Ionicons name={focused ? 'people' : 'people-outline'} size={21} color={color as string} />
           ),
         }}
       />

@@ -6,10 +6,10 @@ import {
   StyleSheet, 
   Animated, 
   Dimensions, 
-  StatusBar, 
   Platform,
   Easing 
 } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
 import { useAuthStore } from '../store/authStore';
 
@@ -126,7 +126,7 @@ export default function SplashScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#EDF6FF" />
+      <StatusBar style="dark" />
       
       {/* Background Decorative Soft Radiance */}
       <View style={styles.outerGlowCircle} />
