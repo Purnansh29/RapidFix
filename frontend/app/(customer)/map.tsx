@@ -324,6 +324,38 @@ export default function CustomerMap() {
           </View>
         </View>
       )}
+
+      {/* Category Quick Booking Bar when category is selected and no specific worker is clicked */}
+      {selectedCategory !== 'All' && !selectedWorker && (
+        <View style={styles.cardContainer}>
+          <View style={styles.quickBookCard}>
+            <View style={styles.quickBookIconBox}>
+              <Ionicons name="build" size={24} color={COLORS.primary} />
+            </View>
+            <View style={{ flex: 1, marginHorizontal: 12 }}>
+              <Text style={styles.quickBookTitle}>Request {selectedCategory}</Text>
+              <Text style={styles.quickBookSub}>
+                {workers.length > 0 
+                  ? `${workers.length} nearby pro(s) available` 
+                  : 'Broadcast to all available pros'}
+              </Text>
+            </View>
+            <TouchableOpacity 
+              style={styles.quickBookActionBtn}
+              onPress={() => {
+                router.push({
+                  pathname: '/(customer)/book',
+                  params: {
+                    category: selectedCategory,
+                  }
+                });
+              }}
+            >
+              <Text style={styles.quickBookActionBtnText}>Request Now</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
     </View>
   );
 }
@@ -510,6 +542,47 @@ const styles = StyleSheet.create({
   detailsButtonText: {
     color: COLORS.surface,
     fontSize: 14,
+    fontWeight: 'bold',
+  },
+  quickBookCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 16,
+    padding: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 10,
+    elevation: 8,
+  },
+  quickBookIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: '#EFF6FF',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  quickBookTitle: {
+    fontSize: 15,
+    fontWeight: 'bold',
+    color: COLORS.text,
+  },
+  quickBookSub: {
+    fontSize: 12,
+    color: COLORS.textLight,
+    marginTop: 2,
+  },
+  quickBookActionBtn: {
+    backgroundColor: COLORS.primary,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 10,
+  },
+  quickBookActionBtnText: {
+    color: COLORS.surface,
+    fontSize: 13,
     fontWeight: 'bold',
   },
 });

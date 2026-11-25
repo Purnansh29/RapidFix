@@ -7,16 +7,34 @@ import { Ionicons } from '@expo/vector-icons';
 import api from '../../services/api';
 import * as Location from 'expo-location';
 
+const ALL_CATEGORIES = [
+  'Mechanic',
+  'Plumber',
+  'Electrician',
+  'Painter',
+  'Carpenter',
+  'AC Technician',
+  'Appliance Repair',
+  'Cleaning & Housekeeping',
+];
+
 export default function BookService() {
-  const { workerId, workerName, category } = useLocalSearchParams<{ workerId: string; workerName: string; category: string }>();
+  const { workerId, workerName, category } = useLocalSearchParams<{ workerId?: string; workerName?: string; category?: string }>();
   const router = useRouter();
 
+  const [selectedCat, setSelectedCat] = useState<string>(category || 'Mechanic');
   const [description, setDescription] = useState('');
   const [address, setAddress] = useState('');
   const [budget, setBudget] = useState('');
   const [isEmergency, setIsEmergency] = useState(false);
   const [loading, setLoading] = useState(false);
   const [coords, setCoords] = useState<{ latitude: number; longitude: number } | null>(null);
+
+  useEffect(() => {
+    if (category) {
+      setSelectedCat(category);
+    }
+  }, [category]);
 
   useEffect(() => {
     (async () => {
@@ -58,10 +76,10 @@ export default function BookService() {
     try {
       setLoading(true);
       const payload = {
-        workerId,
-        category,
-        description,
-        address,
+        workerId: workerId || undefined,
+        category: selectedCat,
+        description: description.trim(),
+        address: address.trim(),
         latitude: coords?.latitude || 23.0225,
         longitude: coords?.longitude || 72.5714,
         budget: budget ? parseFloat(budget) : undefined,
@@ -91,17 +109,50 @@ export default function BookService() {
           <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
             <Ionicons name="arrow-back" size={24} color={COLORS.text} />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Hire {workerName || 'Professional'}</Text>
+          <Text style={styles.headerTitle}>
+            {workerName ? `Hire ${workerName}` : `Request ${selectedCat}`}
+          </Text>
         </View>
 
         {/* Worker & Service Info Summary */}
         <View style={styles.workerSummary}>
           <Ionicons name="build" size={24} color={COLORS.primary} style={styles.summaryIcon} />
-          <View>
-            <Text style={styles.summaryTitle}>{workerName}</Text>
-            <Text style={styles.summarySub}>{category} Services</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.summaryTitle}>
+              {workerName || `Nearest Available ${selectedCat}`}
+            </Text>
+            <Text style={styles.summarySub}>{selectedCat} Services • RapidFix Verified</Text>
           </View>
         </View>
+
+        {/* Category Selector if booking an open request without a specific worker */}
+        {!workerId && (
+          <View style={styles.formGroup}>
+            <Text style={styles.label}>Select Service Category</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexDirection: 'row', marginTop: 4 }}>
+              {ALL_CATEGORIES.map((cat) => {
+                const isSelected = selectedCat === cat;
+                return (
+                  <TouchableOpacity
+                    key={cat}
+                    style={[
+                      styles.categoryChip,
+                      isSelected && styles.categoryChipActive,
+                    ]}
+                    onPress={() => setSelectedCat(cat)}
+                  >
+                    <Text style={[
+                      styles.categoryChipText,
+                      isSelected && styles.categoryChipTextActive,
+                    ]}>
+                      {cat}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+        )}
 
         {/* Form Fields */}
         <View style={styles.formGroup}>
@@ -223,6 +274,28 @@ const styles = StyleSheet.create({
   summarySub: {
     fontSize: 13,
     color: COLORS.textLight,
+  },
+  categoryChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    marginRight: 8,
+  },
+  categoryChipActive: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+  },
+  categoryChipText: {
+    fontSize: 13,
+    color: COLORS.text,
+    fontWeight: '500',
+  },
+  categoryChipTextActive: {
+    color: COLORS.surface,
+    fontWeight: 'bold',
   },
   formGroup: {
     marginBottom: SIZES.lg,

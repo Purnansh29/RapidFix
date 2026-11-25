@@ -13,16 +13,39 @@ exports.createJob = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Please provide category, description, address, and location' });
     }
 
-    // Find the target worker profile
-    const workerProfile = await WorkerProfile.findOne({ userId: workerId });
-    if (!workerProfile || !workerProfile.isOnline || !workerProfile.isAvailable || !workerProfile.isVerified) {
-      return res.status(400).json({ success: false, message: 'Worker is not available or approved at the moment' });
+    let assignedWorkerId = null;
+
+    if (workerId) {
+      // Find the target worker profile by userId or profile _id
+      const workerProfile = await WorkerProfile.findOne({
+        $or: [{ userId: workerId }, { _id: workerId }]
+      });
+
+      if (workerProfile) {
+        if (workerProfile.isSuspended) {
+          return res.status(400).json({ success: false, message: 'This professional is currently unavailable' });
+        }
+        assignedWorkerId = workerProfile.userId;
+      }
+    } else {
+      // Customer requested a general category (e.g. Mechanic) without picking a specific worker.
+      // Try to find the nearest online/available worker in this category
+      const availableWorker = await WorkerProfile.findOne({
+        category: { $regex: new RegExp(`^${category.trim()}$`, 'i') },
+        isOnline: true,
+        isAvailable: true,
+        isSuspended: { $ne: true },
+      });
+
+      if (availableWorker) {
+        assignedWorkerId = availableWorker.userId;
+      }
     }
 
     const job = await Job.create({
       customerId: req.user.id,
-      workerId: workerId || null,
-      category,
+      workerId: assignedWorkerId,
+      category: category.trim(),
       description,
       address,
       location: {
@@ -40,8 +63,8 @@ exports.createJob = async (req, res) => {
 
     // Emit real-time notification to the worker via Socket.IO
     const io = req.app.get('io');
-    if (io && workerId) {
-      io.to(`user_${workerId}`).emit('job:newRequest', {
+    if (io) {
+      const payload = {
         jobId: job._id,
         category: job.category,
         description: job.description,
@@ -49,14 +72,27 @@ exports.createJob = async (req, res) => {
         budget: job.budget,
         isEmergency: job.isEmergency,
         customer: {
-          name: customer?.name,
-          phone: customer?.phone,
+          _id: customer?._id || req.user.id,
+          name: customer?.name || 'Customer',
+          phone: customer?.phone || '',
         },
         createdAt: job.createdAt,
-      });
+      };
+
+      if (assignedWorkerId) {
+        io.to(`user_${assignedWorkerId}`).emit('job:newRequest', payload);
+      }
+      // Also broadcast to the category room so all online workers in this category receive it
+      io.to(`category_${category.toLowerCase().trim()}`).emit('job:newRequest', payload);
     }
 
-    res.status(201).json({ success: true, message: 'Job request sent successfully', data: job });
+    res.status(201).json({ 
+      success: true, 
+      message: assignedWorkerId 
+        ? 'Job request sent to professional successfully' 
+        : 'Job request broadcasted to nearby professionals successfully', 
+      data: job 
+    });
   } catch (error) {
     console.error('Create Job Error:', error);
     res.status(500).json({ success: false, message: 'Server error creating job' });
@@ -72,7 +108,9 @@ exports.respondToJob = async (req, res) => {
     const job = await Job.findById(req.params.id);
 
     if (!job) return res.status(404).json({ success: false, message: 'Job not found' });
-    if (job.workerId.toString() !== req.user.id) {
+    
+    // If job was assigned to another worker, prevent other workers from responding
+    if (job.workerId && job.workerId.toString() !== req.user.id) {
       return res.status(403).json({ success: false, message: 'Not authorized to respond to this job' });
     }
     if (job.status !== 'Pending') {
@@ -81,6 +119,7 @@ exports.respondToJob = async (req, res) => {
 
     if (action === 'accept') {
       job.status = 'Accepted';
+      job.workerId = req.user.id; // Assign to accepting worker if it was an open category request
       // Mark worker as busy (no longer available for other bookings)
       await WorkerProfile.findOneAndUpdate({ userId: req.user.id }, { isAvailable: false });
     } else if (action === 'reject') {
@@ -120,7 +159,13 @@ exports.getMyJobs = async (req, res) => {
     if (req.user.role === 'customer') {
       filter.customerId = req.user.id;
     } else if (req.user.role === 'worker') {
-      filter.workerId = req.user.id;
+      const workerProfile = await WorkerProfile.findOne({ userId: req.user.id });
+      filter = {
+        $or: [
+          { workerId: req.user.id },
+          ...(workerProfile?.category ? [{ workerId: null, category: { $regex: new RegExp(`^${workerProfile.category.trim()}$`, 'i') }, status: 'Pending' }] : [])
+        ]
+      };
     }
 
     const jobs = await Job.find(filter)
