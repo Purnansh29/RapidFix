@@ -1,10 +1,10 @@
 const express = require('express');
 const router = express.Router();
 const { getNearbyWorkers } = require('../controllers/customerController');
-const { protect, authorize } = require('../middleware/authMiddleware');
+const { protect } = require('../middleware/authMiddleware');
 
-// Route to get nearby available workers
-// GET /api/customer/workers/nearby
-router.get('/workers/nearby', protect, authorize('customer'), getNearbyWorkers);
+// Route to get available workers (supports category filtering and manual worker selection)
+router.get('/workers/nearby', protect, getNearbyWorkers);
+router.get('/workers', protect, getNearbyWorkers);
 
 module.exports = router;

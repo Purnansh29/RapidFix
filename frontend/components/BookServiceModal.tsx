@@ -41,6 +41,19 @@ const QUICK_TAGS: Record<string, string[]> = {
   'Cleaning & Maid': ['Deep home cleaning', 'Kitchen cleaning', 'Bathroom scrubbing', 'Sofa & carpet cleaning'],
 };
 
+interface WorkerItem {
+  _id: string;
+  userId: string;
+  name: string;
+  email?: string;
+  phone?: string;
+  profileImage?: string;
+  category: string;
+  experience?: number;
+  rating?: number;
+  totalRatings?: number;
+}
+
 interface BookServiceModalProps {
   visible: boolean;
   onClose: () => void;
@@ -56,6 +69,9 @@ export default function BookServiceModal({ visible, onClose, category }: BookSer
   const [budget, setBudget] = useState('');
   const [isEmergency, setIsEmergency] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [workers, setWorkers] = useState<WorkerItem[]>([]);
+  const [loadingWorkers, setLoadingWorkers] = useState(false);
+  const [selectedWorkerId, setSelectedWorkerId] = useState<string | null>(null);
   const [coords, setCoords] = useState<{ latitude: number; longitude: number }>({
     latitude: 23.0225,
     longitude: 72.5714,
@@ -66,6 +82,33 @@ export default function BookServiceModal({ visible, onClose, category }: BookSer
       setSelectedCat(category);
     }
   }, [category]);
+
+  // Fetch all online workers for this category
+  const fetchWorkers = async (cat: string) => {
+    try {
+      setLoadingWorkers(true);
+      const res = await api.get('/customer/workers/nearby', {
+        params: { category: cat, all: 'true' },
+      });
+      if (res.data?.success && Array.isArray(res.data.data)) {
+        setWorkers(res.data.data);
+      } else {
+        setWorkers([]);
+      }
+    } catch (err) {
+      console.warn('Failed to load category workers:', err);
+      setWorkers([]);
+    } finally {
+      setLoadingWorkers(false);
+    }
+  };
+
+  useEffect(() => {
+    if (visible) {
+      fetchWorkers(selectedCat);
+      setSelectedWorkerId(null);
+    }
+  }, [visible, selectedCat]);
 
   useEffect(() => {
     if (!visible) return;
@@ -103,9 +146,12 @@ export default function BookServiceModal({ visible, onClose, category }: BookSer
     const finalDesc = description.trim() || `Need urgent ${selectedCat} assistance at my location`;
     const finalAddr = address.trim() || 'Current GPS Location, Ahmedabad';
 
+    const chosenWorker = workers.find((w) => w.userId === selectedWorkerId);
+
     try {
       setLoading(true);
       const payload = {
+        workerId: selectedWorkerId || undefined,
         category: selectedCat,
         description: finalDesc,
         address: finalAddr,
@@ -117,9 +163,13 @@ export default function BookServiceModal({ visible, onClose, category }: BookSer
 
       const res = await api.post('/jobs', payload);
       if (res.data?.success) {
+        const successMsg = chosenWorker
+          ? `Booking request sent directly to ${chosenWorker.name}!`
+          : `Booking request sent to nearest available ${selectedCat}!`;
+
         Alert.alert(
           'Booking Successful! 🚀',
-          `Your request for ${selectedCat} has been sent to nearby professionals.`,
+          successMsg,
           [
             {
               text: 'View My Bookings',
@@ -170,8 +220,10 @@ export default function BookServiceModal({ visible, onClose, category }: BookSer
           {/* Modal Header */}
           <View style={styles.modalHeader}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.headerTitle}>Request {selectedCat}</Text>
-              <Text style={styles.headerSub}>RapidFix Instant Verified Dispatch</Text>
+              <Text style={styles.headerTitle}>Book {selectedCat}</Text>
+              <Text style={styles.headerSub}>
+                {workers.length > 0 ? `${workers.length} pros available to pick` : 'Fast dispatch network'}
+              </Text>
             </View>
             <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
               <Ionicons name="close" size={22} color={COLORS.text} />
@@ -198,8 +250,71 @@ export default function BookServiceModal({ visible, onClose, category }: BookSer
               })}
             </ScrollView>
 
+            {/* Manual Worker Selection Section */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+              <Text style={styles.sectionLabel}>
+                Choose Professional ({workers.length} Online)
+              </Text>
+              {loadingWorkers && <ActivityIndicator size="small" color={COLORS.primary} />}
+            </View>
+
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 14 }}>
+              {/* Option 0: Auto-Assign */}
+              <TouchableOpacity
+                style={[
+                  styles.workerSelectCard,
+                  selectedWorkerId === null && styles.workerSelectCardActive,
+                ]}
+                onPress={() => setSelectedWorkerId(null)}
+              >
+                <View style={[styles.workerSelectIcon, selectedWorkerId === null && { backgroundColor: COLORS.primary }]}>
+                  <Ionicons name="flash" size={18} color={selectedWorkerId === null ? COLORS.surface : COLORS.primary} />
+                </View>
+                <Text style={styles.workerSelectName} numberOfLines={1}>⚡ Auto-Assign</Text>
+                <Text style={styles.workerSelectMeta}>Fastest nearby pro</Text>
+                {selectedWorkerId === null && (
+                  <View style={styles.activeCheckBadge}>
+                    <Ionicons name="checkmark" size={12} color={COLORS.surface} />
+                  </View>
+                )}
+              </TouchableOpacity>
+
+              {/* Workers List */}
+              {workers.map((w) => {
+                const isSelected = selectedWorkerId === w.userId;
+                return (
+                  <TouchableOpacity
+                    key={w.userId || w._id}
+                    style={[
+                      styles.workerSelectCard,
+                      isSelected && styles.workerSelectCardActive,
+                    ]}
+                    onPress={() => setSelectedWorkerId(w.userId)}
+                  >
+                    <View style={[styles.workerSelectIcon, isSelected && { backgroundColor: COLORS.primary }]}>
+                      <Text style={{ fontWeight: 'bold', color: isSelected ? COLORS.surface : COLORS.primary, fontSize: 14 }}>
+                        {w.name ? w.name.charAt(0).toUpperCase() : 'W'}
+                      </Text>
+                    </View>
+                    <Text style={styles.workerSelectName} numberOfLines={1}>{w.name}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
+                      <Ionicons name="star" size={12} color="#D97706" />
+                      <Text style={styles.workerSelectMeta}>
+                        {' '}{w.rating && w.rating > 0 ? w.rating.toFixed(1) : 'New'} • {w.experience || 1}y exp
+                      </Text>
+                    </View>
+                    {isSelected && (
+                      <View style={styles.activeCheckBadge}>
+                        <Ionicons name="checkmark" size={12} color={COLORS.surface} />
+                      </View>
+                    )}
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
             {/* Quick Issue Tap Tags */}
-            <Text style={styles.sectionLabel}>Quick Description (Tap to select)</Text>
+            <Text style={styles.sectionLabel}>Quick Problem Tag (Tap to select)</Text>
             <View style={styles.tagWrap}>
               {tags.map((t) => (
                 <TouchableOpacity
@@ -218,7 +333,7 @@ export default function BookServiceModal({ visible, onClose, category }: BookSer
             <Text style={styles.sectionLabel}>Problem Details</Text>
             <TextInput
               style={styles.textArea}
-              placeholder={`Describe what you need help with (e.g., breakdown, weird noise, replacement)...`}
+              placeholder={`Describe what you need help with...`}
               placeholderTextColor={COLORS.textLight}
               value={description}
               onChangeText={setDescription}
@@ -283,7 +398,11 @@ export default function BookServiceModal({ visible, onClose, category }: BookSer
               ) : (
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <Ionicons name="paper-plane-outline" size={18} color={COLORS.surface} style={{ marginRight: 8 }} />
-                  <Text style={styles.submitBtnText}>Confirm & Send Request</Text>
+                  <Text style={styles.submitBtnText}>
+                    {selectedWorkerId
+                      ? `Book ${workers.find((w) => w.userId === selectedWorkerId)?.name || 'Pro'} Directly`
+                      : 'Confirm & Send Request'}
+                  </Text>
                 </View>
               )}
             </TouchableOpacity>
@@ -373,6 +492,50 @@ const styles = StyleSheet.create({
   },
   catChipTextActive: {
     color: COLORS.surface,
+  },
+  workerSelectCard: {
+    width: 125,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    borderRadius: 14,
+    padding: 10,
+    alignItems: 'center',
+    marginRight: 10,
+    position: 'relative',
+  },
+  workerSelectCardActive: {
+    borderColor: COLORS.primary,
+    backgroundColor: '#EFF6FF',
+  },
+  workerSelectIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#E0E7FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 6,
+  },
+  workerSelectName: {
+    fontSize: 13,
+    fontWeight: 'bold',
+    color: COLORS.text,
+  },
+  workerSelectMeta: {
+    fontSize: 10,
+    color: COLORS.textLight,
+  },
+  activeCheckBadge: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   tagWrap: {
     flexDirection: 'row',

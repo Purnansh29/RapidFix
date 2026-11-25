@@ -1,25 +1,12 @@
 const WorkerProfile = require('../models/WorkerProfile');
 const User = require('../models/User');
 
-// @desc    Get nearby available workers by category
+// @desc    Get available workers by category (supports both all and nearby)
 // @route   GET /api/customer/workers/nearby
-// @access  Private (or Public, but we'll protect it)
+// @access  Private
 exports.getNearbyWorkers = async (req, res) => {
   try {
-    const { latitude, longitude, category, radius } = req.query;
-
-    if (!latitude || !longitude) {
-      return res.status(400).json({
-        success: false,
-        message: 'Please provide both latitude and longitude coordinates',
-      });
-    }
-
-    const lat = parseFloat(latitude);
-    const lng = parseFloat(longitude);
-    
-    // Default radius is 50km (50000 meters) to encompass city/metro area
-    const searchRadius = radius ? parseFloat(radius) : 50000; 
+    const { latitude, longitude, category, radius, all } = req.query;
 
     // Build the query: online, available, not suspended
     const query = {
@@ -33,35 +20,47 @@ exports.getNearbyWorkers = async (req, res) => {
       query.category = { $regex: new RegExp(`^${category.trim()}$`, 'i') };
     }
 
-    // First try geospatial query within searchRadius
     let workers = [];
-    try {
-      workers = await WorkerProfile.find({
-        ...query,
-        location: {
-          $near: {
-            $geometry: {
-              type: 'Point',
-              coordinates: [lng, lat],
-            },
-            $maxDistance: searchRadius,
-          },
-        },
-      }).populate({
-        path: 'userId',
-        select: 'name email phone profileImage address isActive',
-      });
-    } catch (geoErr) {
-      console.warn('Geospatial $near query warning, falling back to general query:', geoErr.message);
-    }
 
-    // If no workers found with strict $near (or workers have uninitialized [0,0] coordinates),
-    // fetch all online workers matching the query
-    if (!workers || workers.length === 0) {
+    // If all=true or no coordinates provided, fetch all matching workers directly
+    if (all === 'true' || !latitude || !longitude) {
       workers = await WorkerProfile.find(query).populate({
         path: 'userId',
         select: 'name email phone profileImage address isActive',
       });
+    } else {
+      const lat = parseFloat(latitude);
+      const lng = parseFloat(longitude);
+      const searchRadius = radius ? parseFloat(radius) : 100000; // 100km
+
+      // First try geospatial query within searchRadius
+      try {
+        workers = await WorkerProfile.find({
+          ...query,
+          location: {
+            $near: {
+              $geometry: {
+                type: 'Point',
+                coordinates: [lng, lat],
+              },
+              $maxDistance: searchRadius,
+            },
+          },
+        }).populate({
+          path: 'userId',
+          select: 'name email phone profileImage address isActive',
+        });
+      } catch (geoErr) {
+        console.warn('Geospatial $near query warning, falling back to general query:', geoErr.message);
+      }
+
+      // If no workers found with strict $near, fetch all online workers matching the query
+      if (!workers || workers.length === 0) {
+        workers = await WorkerProfile.find(query).populate({
+          path: 'userId',
+          select: 'name email phone profileImage address isActive',
+        });
+      }
     }
 
     // Format the response and assign fallback nearby coordinates if coordinates are [0, 0]
