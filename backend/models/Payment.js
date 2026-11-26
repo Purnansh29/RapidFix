@@ -21,6 +21,14 @@ const paymentSchema = new mongoose.Schema({
     type: Number,
     required: true
   },
+  commissionAmount: {
+    type: Number,
+    default: 0
+  },
+  workerPayout: {
+    type: Number,
+    default: 0
+  },
   status: {
     type: String,
     enum: ['Pending', 'Completed', 'Failed', 'Refunded'],

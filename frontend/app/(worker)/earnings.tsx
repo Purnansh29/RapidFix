@@ -36,30 +36,38 @@ export default function EarningsScreen() {
     fetchEarnings();
   };
 
-  const renderPaymentItem = ({ item }: { item: any }) => (
-    <View style={styles.paymentCard}>
-      <View style={styles.paymentLeft}>
-        <View style={styles.iconContainer}>
-          <Ionicons name="cash-outline" size={22} color={COLORS.primary} />
+  const renderPaymentItem = ({ item }: { item: any }) => {
+    const netPayout = item.workerPayout !== undefined ? item.workerPayout : Math.round(item.amount * 0.90);
+    const commFee = item.commissionAmount !== undefined ? item.commissionAmount : Math.round(item.amount * 0.10);
+
+    return (
+      <View style={styles.paymentCard}>
+        <View style={styles.paymentLeft}>
+          <View style={styles.iconContainer}>
+            <Ionicons name="cash-outline" size={22} color={COLORS.primary} />
+          </View>
+          <View style={{ flex: 1, marginRight: 8 }}>
+            <Text style={styles.jobCategory}>{item.jobId?.category || 'Service Job'}</Text>
+            <Text style={styles.customerName}>From: {item.customerId?.name || 'Customer'}</Text>
+            <Text style={styles.dateText}>
+              {new Date(item.createdAt).toLocaleDateString()} · {item.paymentMethod}
+            </Text>
+            <Text style={styles.breakdownSub}>
+              Bill: ₹{item.amount} (Platform Fee: -₹{commFee})
+            </Text>
+          </View>
         </View>
-        <View>
-          <Text style={styles.jobCategory}>{item.jobId?.category || 'Service Job'}</Text>
-          <Text style={styles.customerName}>From: {item.customerId?.name || 'Customer'}</Text>
-          <Text style={styles.dateText}>
-            {new Date(item.createdAt).toLocaleDateString()} · {item.paymentMethod}
-          </Text>
+        <View style={styles.paymentRight}>
+          <Text style={styles.amountText}>+₹{netPayout}</Text>
+          <View style={[styles.statusBadge, { backgroundColor: item.status === 'Completed' ? COLORS.success + '20' : '#FFB02020' }]}>
+            <Text style={[styles.statusText, { color: item.status === 'Completed' ? COLORS.success : '#FFB020' }]}>
+              {item.status}
+            </Text>
+          </View>
         </View>
       </View>
-      <View style={styles.paymentRight}>
-        <Text style={styles.amountText}>₹{item.amount}</Text>
-        <View style={[styles.statusBadge, { backgroundColor: item.status === 'Completed' ? COLORS.success + '20' : '#FFB02020' }]}>
-          <Text style={[styles.statusText, { color: item.status === 'Completed' ? COLORS.success : '#FFB020' }]}>
-            {item.status}
-          </Text>
-        </View>
-      </View>
-    </View>
-  );
+    );
+  };
 
   if (loading) {
     return (
@@ -74,13 +82,18 @@ export default function EarningsScreen() {
       {/* Summary Cards */}
       <View style={styles.summaryContainer}>
         <View style={styles.summaryCard}>
-          <Ionicons name="wallet-outline" size={28} color={COLORS.surface} />
-          <Text style={styles.summaryValue}>₹{data?.totalEarnings?.toFixed(2) || '0.00'}</Text>
-          <Text style={styles.summaryLabel}>Total Earned</Text>
+          <Ionicons name="wallet-outline" size={24} color={COLORS.surface} />
+          <Text style={styles.summaryValue}>₹{data?.totalEarnings || 0}</Text>
+          <Text style={styles.summaryLabel}>Net Payout (90%)</Text>
+        </View>
+        <View style={[styles.summaryCard, { backgroundColor: '#EA580C' }]}>
+          <Ionicons name="receipt-outline" size={24} color={COLORS.surface} />
+          <Text style={styles.summaryValue}>₹{data?.totalCommission || 0}</Text>
+          <Text style={styles.summaryLabel}>Platform Fee (10%)</Text>
         </View>
         <View style={[styles.summaryCard, { backgroundColor: '#9C27B0' }]}>
-          <Ionicons name="time-outline" size={28} color={COLORS.surface} />
-          <Text style={styles.summaryValue}>₹{data?.pendingEarnings?.toFixed(2) || '0.00'}</Text>
+          <Ionicons name="time-outline" size={24} color={COLORS.surface} />
+          <Text style={styles.summaryValue}>₹{data?.pendingEarnings || 0}</Text>
           <Text style={styles.summaryLabel}>Pending</Text>
         </View>
       </View>
@@ -193,6 +206,12 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: COLORS.textLight,
     marginTop: 2,
+  },
+  breakdownSub: {
+    fontSize: 11,
+    color: COLORS.primary,
+    fontWeight: '500',
+    marginTop: 3,
   },
   paymentRight: {
     alignItems: 'flex-end',

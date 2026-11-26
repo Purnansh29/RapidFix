@@ -256,21 +256,47 @@ exports.completeJob = async (req, res) => {
     
     await job.save();
 
-    // Auto-create a payment record for this completed job
+    // Auto-create a payment record for this completed job with 10% platform commission deducted
     if (job.budget && job.budget > 0) {
+      const totalAmount = job.budget;
+      const commissionAmount = Math.round(totalAmount * 0.10);
+      const workerPayout = totalAmount - commissionAmount;
+
       await Payment.findOneAndUpdate(
         { jobId: job._id },
         {
           jobId: job._id,
           customerId: job.customerId,
           workerId: job.workerId,
-          amount: job.budget,
+          amount: totalAmount,
+          commissionAmount: commissionAmount,
+          workerPayout: workerPayout,
           status: 'Completed',
           paymentMethod: 'Cash',
           transactionId: `TXN-${Date.now()}`
         },
         { upsert: true, new: true }
       );
+
+      // Record platform commission entry
+      try {
+        const Commission = require('../models/Commission');
+        await Commission.findOneAndUpdate(
+          { jobId: job._id },
+          {
+            jobId: job._id,
+            workerId: job.workerId,
+            jobAmount: totalAmount,
+            commissionRate: 10,
+            commissionAmount: commissionAmount,
+            status: 'Paid',
+            paidAt: new Date(),
+          },
+          { upsert: true, new: true }
+        );
+      } catch (commErr) {
+        console.warn('Commission record warning:', commErr.message);
+      }
     }
 
     // Notify customer
