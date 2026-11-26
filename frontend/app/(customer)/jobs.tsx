@@ -70,35 +70,36 @@ export default function CustomerJobs() {
   };
 
   const handleCancelJob = (jobId: string) => {
-    Alert.prompt(
+    Alert.alert(
       'Cancel Booking',
-      'Please enter a reason for cancelling:',
+      'Are you sure you want to cancel this booking request?',
       [
         {
-          text: 'Back',
+          text: 'No, Keep It',
           style: 'cancel',
         },
         {
-          text: 'Confirm Cancel',
+          text: 'Yes, Cancel Booking',
           style: 'destructive',
-          onPress: async (reason?: string) => {
+          onPress: async () => {
             try {
-              const response = await api.put(`/jobs/${jobId}/cancel`, { reason });
+              const response = await api.put(`/jobs/${jobId}/cancel`, {
+                reason: 'Cancelled by customer',
+              });
               if (response.data?.success) {
                 setJobs((prevJobs) =>
                   prevJobs.map((job) =>
                     job._id === jobId ? { ...job, status: 'Cancelled' } : job
                   )
                 );
-                Alert.alert('Cancelled', 'Your booking has been cancelled successfully.');
+                Alert.alert('Booking Cancelled', 'Your booking request has been cancelled.');
               }
             } catch (err: any) {
               Alert.alert('Error', err.response?.data?.message || 'Failed to cancel booking');
             }
           },
         },
-      ],
-      'plain-text'
+      ]
     );
   };
 

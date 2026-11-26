@@ -248,52 +248,54 @@ export default function FinancialCenter() {
             </View>
 
             {/* Responsive Visual Bar Graph */}
-            <View style={styles.chartWrapper}>
-              {currentGraphData.map((item, index) => {
-                const barHeight = Math.max(8, (item.revenue / maxBarValue) * 105);
-                const commHeight = Math.max(4, (item.commission / maxBarValue) * 105);
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ minWidth: '100%' }}>
+              <View style={[styles.chartWrapper, { minWidth: activeTimeframe === '7days' ? 320 : '100%' }]}>
+                {currentGraphData.map((item, index) => {
+                  const barHeight = Math.max(8, (item.revenue / maxBarValue) * 105);
+                  const commHeight = Math.max(4, (item.commission / maxBarValue) * 105);
 
-                return (
-                  <View key={index} style={styles.chartColumn}>
-                    {/* Amount Label on Top */}
-                    <Text style={styles.chartColAmount} numberOfLines={1}>
-                      {item.revenue > 0 ? `₹${item.revenue}` : '0'}
-                    </Text>
+                  return (
+                    <View key={index} style={styles.chartColumn}>
+                      {/* Amount Label on Top */}
+                      <Text style={styles.chartColAmount} numberOfLines={1}>
+                        {item.revenue > 0 ? `₹${item.revenue}` : '0'}
+                      </Text>
 
-                    {/* Dual Bars Container */}
-                    <View style={styles.barsContainer}>
-                      <View 
-                        style={[
-                          styles.bar, 
-                          { 
-                            height: barHeight, 
-                            backgroundColor: item.revenue > 0 ? '#3B82F6' : '#E2E8F0',
-                            width: activeTimeframe === '7days' ? 10 : 16,
-                          }
-                        ]} 
-                      />
-                      <View 
-                        style={[
-                          styles.bar, 
-                          { 
-                            height: commHeight, 
-                            backgroundColor: item.commission > 0 ? '#10B981' : '#E2E8F0', 
-                            marginLeft: 3,
-                            width: activeTimeframe === '7days' ? 8 : 12,
-                          }
-                        ]} 
-                      />
+                      {/* Dual Bars Container */}
+                      <View style={styles.barsContainer}>
+                        <View 
+                          style={[
+                            styles.bar, 
+                            { 
+                              height: barHeight, 
+                              backgroundColor: item.revenue > 0 ? '#3B82F6' : '#E2E8F0',
+                              width: activeTimeframe === '7days' ? 10 : 16,
+                            }
+                          ]} 
+                        />
+                        <View 
+                          style={[
+                            styles.bar, 
+                            { 
+                              height: commHeight, 
+                              backgroundColor: item.commission > 0 ? '#10B981' : '#E2E8F0', 
+                              marginLeft: 3,
+                              width: activeTimeframe === '7days' ? 8 : 12,
+                            }
+                          ]} 
+                        />
+                      </View>
+
+                      {/* Date/Day Label at the Bottom */}
+                      <Text style={styles.chartColLabel} numberOfLines={1}>{item.period}</Text>
+                      {item.date ? (
+                        <Text style={styles.chartColDate}>{item.date}</Text>
+                      ) : null}
                     </View>
-
-                    {/* Date/Day Label at the Bottom */}
-                    <Text style={styles.chartColLabel} numberOfLines={1}>{item.period}</Text>
-                    {item.date ? (
-                      <Text style={styles.chartColDate}>{item.date}</Text>
-                    ) : null}
-                  </View>
-                );
-              })}
-            </View>
+                  );
+                })}
+              </View>
+            </ScrollView>
           </View>
 
           {/* Payment & Invoice Records */}

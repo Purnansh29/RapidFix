@@ -8,7 +8,8 @@ import {
   RefreshControl, 
   TouchableOpacity,
   TextInput,
-  Platform 
+  Platform,
+  ScrollView 
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
@@ -179,7 +180,12 @@ export default function AdminJobs() {
       </View>
 
       {/* Filter Tabs */}
-      <View style={styles.filterRow}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.filterScrollContent}
+        style={styles.filterScrollView}
+      >
         {(['All', 'Pending', 'Active', 'Completed', 'Cancelled'] as JobFilter[]).map(tab => (
           <TouchableOpacity
             key={tab}
@@ -191,7 +197,7 @@ export default function AdminJobs() {
             </Text>
           </TouchableOpacity>
         ))}
-      </View>
+      </ScrollView>
 
       {/* Content */}
       {loading && !refreshing ? (
@@ -292,10 +298,13 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#0F172A',
   },
-  filterRow: {
+  filterScrollView: {
+    maxHeight: 48,
+  },
+  filterScrollContent: {
     flexDirection: 'row',
     paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingVertical: 8,
     gap: 8,
   },
   filterTab: {

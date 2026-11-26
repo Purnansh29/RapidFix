@@ -1,17 +1,22 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, FlatList, ActivityIndicator, Alert, TouchableOpacity, RefreshControl, Linking } from 'react-native';
+import { View, Text, StyleSheet, FlatList, ActivityIndicator, Alert, TouchableOpacity, RefreshControl, Linking, Modal, Dimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { COLORS, SIZES } from '../../constants/theme';
 import { Ionicons } from '@expo/vector-icons';
 import api from '../../services/api';
 import { socketService } from '../../services/socket';
 import { useRouter } from 'expo-router';
+import LeafletMap, { MapMarker } from '../../components/LeafletMap';
 
 interface Job {
   _id: string;
   category: string;
   description: string;
   address: string;
+  location?: {
+    type: string;
+    coordinates: [number, number]; // [lng, lat]
+  };
   budget?: number;
   isEmergency: boolean;
   status: 'Pending' | 'Accepted' | 'InProgress' | 'Completed' | 'Cancelled';
@@ -28,6 +33,7 @@ export default function WorkerRequests() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [selectedJobForMap, setSelectedJobForMap] = useState<Job | null>(null);
 
   useEffect(() => {
     fetchJobs();
@@ -67,6 +73,7 @@ export default function WorkerRequests() {
           category: data.category,
           description: data.description,
           address: data.address,
+          location: data.location,
           budget: data.budget,
           isEmergency: data.isEmergency,
           status: 'Pending',
@@ -157,9 +164,23 @@ export default function WorkerRequests() {
     }
   };
 
+  const handleNavigateToCustomer = (job: Job) => {
+    const lat = job.location?.coordinates?.[1];
+    const lng = job.location?.coordinates?.[0];
+    if (lat && lng) {
+      const url = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+      Linking.openURL(url).catch(() => {
+        Alert.alert('Error', 'Unable to open maps app for navigation.');
+      });
+    } else {
+      Alert.alert('Location Unavailable', 'Customer GPS coordinates are not available for this job.');
+    }
+  };
+
   const renderJobRequestCard = ({ item }: { item: Job }) => {
     const isPending = item.status === 'Pending';
     const isAccepted = item.status === 'Accepted';
+    const hasCoordinates = !!(item.location?.coordinates && item.location.coordinates.length === 2 && (item.location.coordinates[0] !== 0 || item.location.coordinates[1] !== 0));
 
     return (
       <View style={[styles.card, item.isEmergency && styles.emergencyCardBorder]}>
@@ -186,6 +207,62 @@ export default function WorkerRequests() {
           <Ionicons name="location-outline" size={16} color={COLORS.textLight} />
           <Text style={styles.detailText} numberOfLines={2}>{item.address}</Text>
         </View>
+
+        {/* Live Customer Location Map Preview for Accepted/InProgress jobs */}
+        {['Accepted', 'InProgress'].includes(item.status) && (
+          <View style={styles.mapSectionContainer}>
+            <View style={styles.mapSectionHeader}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Ionicons name="navigate-circle" size={18} color={COLORS.primary} style={{ marginRight: 6 }} />
+                <Text style={styles.mapSectionTitle}>Customer Live Location</Text>
+              </View>
+              {hasCoordinates && (
+                <TouchableOpacity 
+                  style={styles.openNavBadge}
+                  onPress={() => handleNavigateToCustomer(item)}
+                >
+                  <Ionicons name="compass" size={14} color="#FFF" style={{ marginRight: 4 }} />
+                  <Text style={styles.openNavText}>Navigate</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+
+            {hasCoordinates ? (
+              <View style={styles.miniMapWrapper}>
+                <LeafletMap
+                  center={{
+                    latitude: item.location!.coordinates[1],
+                    longitude: item.location!.coordinates[0],
+                  }}
+                  zoom={15}
+                  markers={[
+                    {
+                      id: item._id,
+                      latitude: item.location!.coordinates[1],
+                      longitude: item.location!.coordinates[0],
+                      title: item.customerId?.name || 'Customer Location',
+                      description: item.address,
+                      color: COLORS.primary,
+                    },
+                  ]}
+                  style={styles.miniMap}
+                />
+                <TouchableOpacity 
+                  style={styles.expandMapOverlayBtn}
+                  onPress={() => setSelectedJobForMap(item)}
+                >
+                  <Ionicons name="expand" size={16} color="#FFF" style={{ marginRight: 4 }} />
+                  <Text style={styles.expandMapText}>Full View</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <View style={styles.noCoordsContainer}>
+                <Ionicons name="location" size={20} color={COLORS.textLight} />
+                <Text style={styles.noCoordsText}>Address: {item.address}</Text>
+              </View>
+            )}
+          </View>
+        )}
 
         {item.budget && (
           <View style={styles.detailsRow}>
@@ -287,6 +364,75 @@ export default function WorkerRequests() {
           </View>
         }
       />
+
+      {/* Full-screen Customer Location Map Modal */}
+      {selectedJobForMap && selectedJobForMap.location?.coordinates && (
+        <Modal
+          visible={!!selectedJobForMap}
+          animationType="slide"
+          onRequestClose={() => setSelectedJobForMap(null)}
+        >
+          <SafeAreaView style={styles.modalContainer}>
+            <View style={styles.modalHeader}>
+              <TouchableOpacity
+                style={styles.modalCloseBtn}
+                onPress={() => setSelectedJobForMap(null)}
+              >
+                <Ionicons name="arrow-back" size={24} color={COLORS.text} />
+              </TouchableOpacity>
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Text style={styles.modalTitle}>Customer Location</Text>
+                <Text style={styles.modalSubTitle} numberOfLines={1}>{selectedJobForMap.customerId?.name || 'Customer'}</Text>
+              </View>
+              <TouchableOpacity
+                style={styles.modalNavBtn}
+                onPress={() => handleNavigateToCustomer(selectedJobForMap)}
+              >
+                <Ionicons name="navigate" size={18} color="#FFF" />
+                <Text style={styles.modalNavText}>Navigate</Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.fullMapWrapper}>
+              <LeafletMap
+                center={{
+                  latitude: selectedJobForMap.location.coordinates[1],
+                  longitude: selectedJobForMap.location.coordinates[0],
+                }}
+                zoom={16}
+                markers={[
+                  {
+                    id: selectedJobForMap._id,
+                    latitude: selectedJobForMap.location.coordinates[1],
+                    longitude: selectedJobForMap.location.coordinates[0],
+                    title: selectedJobForMap.customerId?.name || 'Customer',
+                    description: selectedJobForMap.address,
+                    color: COLORS.primary,
+                  },
+                ]}
+                style={{ flex: 1 }}
+              />
+            </View>
+
+            <View style={styles.modalFooter}>
+              <View style={styles.modalAddressRow}>
+                <Ionicons name="location" size={20} color={COLORS.primary} style={{ marginTop: 2, marginRight: 8 }} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.modalAddressTitle}>Job Destination</Text>
+                  <Text style={styles.modalAddressText}>{selectedJobForMap.address}</Text>
+                </View>
+              </View>
+              <TouchableOpacity
+                style={styles.fullNavButton}
+                onPress={() => handleNavigateToCustomer(selectedJobForMap)}
+              >
+                <Ionicons name="compass-outline" size={20} color="#FFF" style={{ marginRight: 8 }} />
+                <Text style={styles.fullNavButtonText}>Start Google Maps Navigation</Text>
+              </TouchableOpacity>
+            </View>
+          </SafeAreaView>
+        </Modal>
+      )}
     </SafeAreaView>
   );
 }
@@ -372,6 +518,79 @@ const styles = StyleSheet.create({
     marginLeft: 8,
     flex: 1,
   },
+  mapSectionContainer: {
+    marginTop: 10,
+    marginBottom: 12,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 10,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  mapSectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  mapSectionTitle: {
+    fontSize: 13,
+    fontWeight: 'bold',
+    color: COLORS.text,
+  },
+  openNavBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  openNavText: {
+    color: '#FFF',
+    fontSize: 11,
+    fontWeight: 'bold',
+  },
+  miniMapWrapper: {
+    height: 140,
+    borderRadius: 8,
+    overflow: 'hidden',
+    position: 'relative',
+    backgroundColor: '#E2E8F0',
+  },
+  miniMap: {
+    width: '100%',
+    height: '100%',
+  },
+  expandMapOverlayBtn: {
+    position: 'absolute',
+    bottom: 8,
+    right: 8,
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  expandMapText: {
+    color: '#FFF',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  noCoordsContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 8,
+    backgroundColor: '#F1F5F9',
+    borderRadius: 6,
+  },
+  noCoordsText: {
+    fontSize: 12,
+    color: COLORS.textLight,
+    marginLeft: 6,
+    flex: 1,
+  },
   customerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -379,7 +598,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F7F8FC',
     borderRadius: 8,
     padding: 10,
-    marginTop: 12,
+    marginTop: 6,
   },
   customerInfo: {
     flex: 1,
@@ -435,7 +654,6 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     paddingVertical: 10,
     alignItems: 'center',
-    marginTop: 14,
     flexDirection: 'row',
     justifyContent: 'center',
   },
@@ -471,5 +689,84 @@ const styles = StyleSheet.create({
     color: COLORS.textLight,
     textAlign: 'center',
     paddingHorizontal: 32,
+  },
+  modalContainer: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+    backgroundColor: COLORS.surface,
+  },
+  modalCloseBtn: {
+    padding: 6,
+  },
+  modalTitle: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: COLORS.text,
+  },
+  modalSubTitle: {
+    fontSize: 12,
+    color: COLORS.textLight,
+    marginTop: 1,
+  },
+  modalNavBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  modalNavText: {
+    color: '#FFF',
+    fontWeight: 'bold',
+    fontSize: 12,
+    marginLeft: 6,
+  },
+  fullMapWrapper: {
+    flex: 1,
+  },
+  modalFooter: {
+    backgroundColor: COLORS.surface,
+    padding: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0',
+  },
+  modalAddressRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: 12,
+  },
+  modalAddressTitle: {
+    fontSize: 11,
+    fontWeight: 'bold',
+    color: COLORS.textLight,
+    textTransform: 'uppercase',
+  },
+  modalAddressText: {
+    fontSize: 14,
+    color: COLORS.text,
+    marginTop: 2,
+    lineHeight: 20,
+  },
+  fullNavButton: {
+    backgroundColor: COLORS.primary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    borderRadius: 10,
+  },
+  fullNavButtonText: {
+    color: '#FFF',
+    fontSize: 15,
+    fontWeight: 'bold',
   },
 });

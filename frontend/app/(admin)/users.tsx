@@ -358,7 +358,12 @@ export default function AdminUsers() {
       </View>
 
       {/* Filter Tabs */}
-      <View style={styles.filterContainer}>
+      <ScrollView 
+        horizontal 
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.filterScrollContent}
+        style={styles.filterScrollView}
+      >
         <TouchableOpacity
           style={[styles.filterTab, filter === 'all' && styles.filterTabActive]}
           onPress={() => setFilter('all')}
@@ -399,7 +404,7 @@ export default function AdminUsers() {
             Customers
           </Text>
         </TouchableOpacity>
-      </View>
+      </ScrollView>
 
       <FlatList
         data={filteredUsers}
@@ -699,13 +704,16 @@ const styles = StyleSheet.create({
     color: COLORS.textLight,
     marginTop: 2,
   },
-  filterContainer: {
-    flexDirection: 'row',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+  filterScrollView: {
     backgroundColor: COLORS.surface,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
+    maxHeight: 52,
+  },
+  filterScrollContent: {
+    flexDirection: 'row',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
     gap: 8,
   },
   filterTab: {

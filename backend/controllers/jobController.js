@@ -69,6 +69,7 @@ exports.createJob = async (req, res) => {
         category: job.category,
         description: job.description,
         address: job.address,
+        location: job.location,
         budget: job.budget,
         isEmergency: job.isEmergency,
         customer: {
